@@ -35,15 +35,8 @@ async function admin(req: Request) {
   if (!nameOk || !codeOk) return error('Nom ou code administrateur incorrect.',403);
   const {api_key:key} = await req.json();
   if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{20,256}$/.test(key)) return error('Clé Gemini invalide.',400);
-  const list = await fetch(`${google}/models?pageSize=100`,{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(8000)});
-  if (!list.ok) return error('Impossible de lire les modèles Gemini.',502);
-  const result = await list.json();
-  const models = (result.models ?? []).filter((m: {name:string;supportedGenerationMethods?:string[]}) =>
-    /^models\/gemini-/.test(m.name) && !/embedding|tts|live|imagen|robotics/.test(m.name) &&
-    m.supportedGenerationMethods?.includes('generateContent'))
-    .map((m: {name:string}) => m.name.slice(7));
-  models.sort((a: string,b: string) => Number(/preview|exp/.test(a))-Number(/preview|exp/.test(b)) || Number(!a.includes('flash'))-Number(!b.includes('flash')));
-  for (const model of models.slice(0,3)) {
+  // This form is configured for Gemini 2.5 Flash, not automatic model selection.
+  for (const model of ['gemini-2.5-flash']) {
     const probe = await interaction(key,model,'Confirme en une phrase que tu as reçu cette image.',png,'image/png');
     if (probe.status === 429) return error('Quota Gemini atteint.',429);
     if (!probe.text) continue;
@@ -51,7 +44,7 @@ async function admin(req: Request) {
     if (failure) return error('Impossible d’enregistrer la configuration.',503);
     return json({model,reply:probe.text.replaceAll(key,'[masqué]')});
   }
-  return error('Aucun modèle compatible avec les images et Interactions n’a répondu.',502);
+  return error('Gemini 2.5 Flash n’a pas répondu avec cette clé. Vérifiez son accès au modèle.',502);
 }
 
 async function scan(req: Request) {
