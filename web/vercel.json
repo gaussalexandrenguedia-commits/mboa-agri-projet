@@ -18,7 +18,7 @@
     },
     {
       "source": "/api/admin/gemini",
-      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/admin/gemini"
+      "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-gemini/admin"
     }
   ],
   "headers": [
