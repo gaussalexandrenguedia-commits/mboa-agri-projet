@@ -1,0 +1,143 @@
+const $ = id => document.getElementById(id);
+let token, registering = false, photo, previewUrl;
+
+async function request(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(path, { ...options, headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers
+    } });
+  } catch { throw Error('Connexion au serveur impossible.'); }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) {
+    if (res.status === 401 && token) {
+      logout();
+      $('auth-status').textContent = 'Session expirée. Reconnectez-vous.';
+    }
+    throw Error(typeof data?.detail === 'string' && res.status < 500 ? data.detail :
+      path.includes('admin') && typeof data?.detail === 'string' ? data.detail :
+      res.status === 429 ? 'Trop de demandes. Réessayez plus tard.' : `Service indisponible ou données invalides (${res.status}).`);
+  }
+  return data;
+}
+const json = (body, headers) => ({ method:'POST', headers:{ 'Content-Type':'application/json', ...headers }, body:JSON.stringify(body) });
+function submit(id, task) {
+  $(id).addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget, button = form.querySelector('button:not([type=button])'), status = $(`${id}-status`);
+    button.disabled = true;
+    status.textContent = 'En cours…';
+    try { status.textContent = await task(new FormData(form)) || ''; }
+    catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+}
+function authMode(value) {
+  registering = value;
+  $('name-row').hidden = !value;
+  $('auth').elements.username.disabled = !value;
+  $('auth').elements.username.required = value;
+  $('auth').elements.password.autocomplete = value ? 'new-password' : 'current-password';
+  $('auth-title').textContent = value ? 'Inscription' : 'Connexion';
+  $('auth-submit').textContent = value ? 'Créer mon compte' : 'Se connecter';
+  $('toggle').textContent = value ? 'J’ai déjà un compte' : 'Créer un compte';
+}
+$('toggle').onclick = () => { authMode(!registering); $('auth-status').textContent = ''; };
+submit('auth', async fields => {
+  const payload = Object.fromEntries(fields);
+  payload.phone_number = payload.phone_number.trim();
+  if (registering) {
+    payload.username = payload.username.trim();
+    await request('/auth/register', json(payload));
+    authMode(false);
+    $('auth').elements.password.value = '';
+    return 'Compte créé. Connectez-vous avec votre numéro.';
+  }
+  const login = await request('/auth/login', json(payload));
+  if (!login.access_token) throw Error('Le serveur n’a pas fourni de session.');
+  token = login.access_token;
+  $('auth').reset();
+  $('account').hidden = true;
+  $('workspace').hidden = false;
+  loadCommunes(token);
+});
+async function loadCommunes(session) {
+  const select = $('scan').elements.commune_code;
+  select.replaceChildren(new Option('Sans commune', ''));
+  $('commune-status').textContent = 'Chargement des communes…';
+  try {
+    let page = 1, data, count = 0;
+    do {
+      data = await request(`/api/communes?page=${page}&page_size=100`);
+      if (token !== session) return;
+      for (const item of data.items) { select.add(new Option(item.name, item.code)); count++; }
+    } while (++page <= data.pages);
+    $('commune-status').textContent = count ? `${count} communes disponibles` : 'Aucune commune disponible.';
+  } catch (error) { if (token === session) $('commune-status').textContent = error.message; }
+}
+function clearPhoto() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  photo = previewUrl = undefined;
+  $('preview').removeAttribute('src');
+  $('preview').hidden = true;
+}
+function logout() {
+  token = undefined;
+  $('workspace').hidden = true;
+  $('account').hidden = false;
+  $('scan').reset();
+  $('result').hidden = true;
+  $('scan-status').textContent = '';
+  clearPhoto();
+}
+$('logout').onclick = logout;
+for (const id of ['camera', 'gallery']) $(id).onchange = () => {
+  const file = $(id).files[0];
+  if (!file) return;
+  clearPhoto();
+  $(id === 'camera' ? 'gallery' : 'camera').value = '';
+  $('result').hidden = true;
+  $('scan-status').textContent = '';
+  photo = file;
+  previewUrl = URL.createObjectURL(file);
+  $('preview').src = previewUrl;
+  $('preview').hidden = false;
+};
+async function jpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalHeight, image.naturalWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .85));
+    if (!blob || blob.size > 4000000) throw Error();
+    return blob;
+  } catch { throw Error('Photo illisible ou trop lourde. Essayez une image JPEG ou PNG.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+submit('scan', async fields => {
+  const result = $('result'), session = token;
+  result.hidden = true;
+  if (!photo) throw Error('Prenez ou choisissez une photo.');
+  if (!fields.get('plant_name').trim()) throw Error('Indiquez la culture.');
+  if (!fields.get('commune_code')) fields.delete('commune_code');
+  fields.set('image', await jpeg(photo), 'scan.jpg');
+  if (session !== token) return;
+  const data = await request('/api/scans/diagnose', { method:'POST', body:fields });
+  if (session !== token) return;
+  if (!data.disease_name) throw Error('Aucun diagnostic reçu.');
+  const level = data.severity_detected || data.severity_default;
+  result.dataset.level = (level || '').toLowerCase();
+  result.textContent = [data.disease_name, `Niveau : ${level || 'non renseigné'}`, `Confiance : ${data.confidence} %`, data.symptoms, data.treatment_local && `Conseil local : ${data.treatment_local}`, data.treatment_chemical && `Conseil chimique : ${data.treatment_chemical}`].filter(Boolean).join('\n\n');
+  result.hidden = false;
+});
+submit('admin', async fields => {
+  $('admin').reset();
+  const data = await request('/api/admin/gemini', json({api_key:fields.get('api_key')}, {'X-Admin-Token':fields.get('admin_token')}));
+  return `Clé testée et enregistrée (${data.model}). Réponse Gemini : ${data.reply}`;
+});

@@ -1,0 +1,35 @@
+{
+  "rewrites": [
+    {
+      "source": "/auth/login",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/auth/login"
+    },
+    {
+      "source": "/auth/register",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/auth/register"
+    },
+    {
+      "source": "/api/communes",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/communes"
+    },
+    {
+      "source": "/api/scans/diagnose",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/scans/diagnose"
+    },
+    {
+      "source": "/api/admin/gemini",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/admin/gemini"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ]
+}
