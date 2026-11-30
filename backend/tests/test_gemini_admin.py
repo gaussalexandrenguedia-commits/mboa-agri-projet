@@ -29,8 +29,9 @@ class GeminiAdminTest(unittest.TestCase):
             ):
                 route = "/api/admin/gemini"
                 payload = {"api_key": key}
-                headers = {"X-Admin-Token": admin_token}
+                headers = {"X-Admin-Name": "GAUSS", "X-Admin-Token": admin_token}
                 self.assertEqual(client.post(route, json=payload).status_code, 403)
+                self.assertEqual(client.post(route, json=payload, headers={**headers, "X-Admin-Name": "autre"}).status_code, 403)
                 smoke.assert_not_called()
                 self.assertFalse(path.exists())
 

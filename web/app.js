@@ -138,6 +138,6 @@ submit('scan', async fields => {
 });
 submit('admin', async fields => {
   $('admin').reset();
-  const data = await request('/api/admin/gemini', json({api_key:fields.get('api_key')}, {'X-Admin-Token':fields.get('admin_token')}));
+  const data = await request('/api/admin/gemini', json({api_key:fields.get('api_key')}, {'X-Admin-Name':fields.get('admin_name').trim(), 'X-Admin-Token':fields.get('admin_token')}));
   return `Clé testée et enregistrée (${data.model}). Réponse Gemini : ${data.reply}`;
 });
