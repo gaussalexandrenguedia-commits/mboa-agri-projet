@@ -34,7 +34,7 @@ async function admin(req: Request) {
   const codeOk = await same(req.headers.get('x-admin-token') ?? '', code);
   if (!nameOk || !codeOk) return error('Nom ou code administrateur incorrect.',403);
   const {api_key:key} = await req.json();
-  if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{20,256}$/.test(key)) return error('Clé Gemini invalide.',400);
+  if (typeof key !== 'string' || !/^[A-Za-z0-9._-]{20,256}$/.test(key)) return error('Clé Gemini invalide.',400);
   // This form is configured for Gemini 2.5 Flash, not automatic model selection.
   for (const model of ['gemini-2.5-flash']) {
     const probe = await interaction(key,model,'Confirme en une phrase que tu as reçu cette image.',png,'image/png');
