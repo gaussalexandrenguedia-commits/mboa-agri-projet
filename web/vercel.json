@@ -14,7 +14,7 @@
     },
     {
       "source": "/api/scans/diagnose",
-      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/scans/diagnose"
+      "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-gemini/diagnose"
     },
     {
       "source": "/api/admin/gemini",

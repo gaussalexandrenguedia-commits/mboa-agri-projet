@@ -33,7 +33,8 @@ async function admin(req: Request) {
   const nameOk = await same(req.headers.get('x-admin-name') ?? '', Deno.env.get('WEB_GEMINI_ADMIN_NAME') || 'GAUSS');
   const codeOk = await same(req.headers.get('x-admin-token') ?? '', code);
   if (!nameOk || !codeOk) return error('Nom ou code administrateur incorrect.',403);
-  const {api_key:key} = await req.json();
+  const {api_key:raw} = await req.json();
+  const key = typeof raw === "string" ? raw.trim() : "";
   if (typeof key !== 'string' || !/^[A-Za-z0-9._-]{20,256}$/.test(key)) return error('Clé Gemini invalide.',400);
   // This form is configured for Gemini 2.5 Flash, not automatic model selection.
   for (const model of ['gemini-2.5-flash']) {
@@ -50,11 +51,14 @@ async function admin(req: Request) {
 async function scan(req: Request) {
   const authorization = req.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) return error('Connexion requise.',401);
-  // Use the current account authority until web accounts are migrated separately.
+  const {data:config,error:failure} = await db.from('web_gemini_settings').select('api_key,model').eq('singleton',true).maybeSingle();
+  if (failure) return error('Configuration Gemini web indisponible.',503);
+  if (!config) return fetch(`${legacy}/api/scans/diagnose`, {
+    method:'POST', headers:{authorization,'content-type':req.headers.get('content-type') || ''},
+    body:await req.arrayBuffer(), signal:AbortSignal.timeout(60000), redirect:'error',
+  });
   const verify = await fetch(`${legacy}/api/communes?page_size=1`,{headers:{authorization},signal:AbortSignal.timeout(8000)});
   if (!verify.ok) return error('Session non valide ou service de connexion indisponible.',verify.status === 401 || verify.status === 403 ? 401 : 503);
-  const {data:config,error:failure} = await db.from('web_gemini_settings').select('api_key,model').eq('singleton',true).maybeSingle();
-  if (failure || !config) return error('Gemini web n’est pas encore configuré.',503);
   const fields = await req.formData();
   const image = fields.get('image');
   const plant = String(fields.get('plant_name') ?? '').trim();
