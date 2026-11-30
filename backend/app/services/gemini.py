@@ -7,10 +7,9 @@ import httpx
 from google import genai
 from google.genai import errors
 
-from app.services.gemini_settings import active_key
+from app.services.gemini_settings import active_config
 from pydantic import BaseModel, Field
 
-from app.config import settings
 
 
 class GeminiPrediction(BaseModel):
@@ -42,13 +41,14 @@ class GeminiServiceError(Exception):
 
 class GeminiService:
     def __init__(self) -> None:
-        self.api_key = active_key()
+        self.api_key, self.model = active_config()
         if not self.api_key:
             raise GeminiServiceError(
                 "GEMINI_API_KEY n'est pas configurée."
             )
 
-        self.model = settings.gemini_model
+        if not self.model:
+            raise GeminiServiceError("Aucun modèle Gemini actif. Configurez Gemini depuis la page admin.")
 
         self.endpoint = (
             "https://generativelanguage.googleapis.com/v1beta/"

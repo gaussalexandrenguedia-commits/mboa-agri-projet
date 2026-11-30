@@ -24,11 +24,11 @@ def configure_gemini(payload: GeminiKey, x_admin_token: str = Header(default="")
     if not 20 <= len(key) <= 256 or not key.isascii() or not all(c.isalnum() or c in "-_" for c in key):
         raise HTTPException(400, "Format de clé Gemini invalide.")
     try:
-        reply = smoke_test(key)
+        model, reply = smoke_test(key, settings.gemini_model)
     except Exception:
         raise HTTPException(502, "Test Gemini impossible : vérifiez la clé, le modèle et le quota.") from None
     try:
-        save_key(key)
+        save_key(key, model)
     except OSError:
         raise HTTPException(503, "Stockage de la clé indisponible.") from None
-    return {"model": settings.gemini_model, "reply": reply.replace(key, "[masqué]")}
+    return {"model": model, "reply": reply.replace(key, "[masqué]")}

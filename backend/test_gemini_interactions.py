@@ -1,12 +1,12 @@
 """Run one live Interactions smoke test with the server's configured key."""
-from app.config import settings
-from app.services.gemini_settings import active_key, smoke_test
+from app.services.gemini_settings import active_config, smoke_test
 
 if __name__ == "__main__":
-    key = active_key()
+    key, preferred = active_config()
     if not key:
         raise SystemExit("GEMINI_API_KEY absente : https://aistudio.google.com/apikey")
     try:
-        print(smoke_test(key).replace(key, "[masqué]"))
+        model, reply = smoke_test(key, preferred)
+        print(f"{model}: {reply.replace(key, chr(42) * 3)}")
     except Exception:
-        raise SystemExit(f"Test Gemini impossible avec {settings.gemini_model}.") from None
+        raise SystemExit("Test Gemini impossible avec cette configuration.") from None
