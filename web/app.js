@@ -137,7 +137,10 @@ submit('scan', async fields => {
   result.hidden = false;
 });
 submit('admin', async fields => {
+  const key = fields.get('api_key').trim();
+  if (/^(models\/)?gemini-/i.test(key)) throw Error('gemini-2.5-flash est le nom du modèle. Collez la clé API créée dans Google AI Studio.');
+  if (!/^[A-Za-z0-9_-]{20,256}$/.test(key)) throw Error('Collez uniquement la clé API, sans guillemets, préfixe ni texte autour.');
   $('admin').reset();
-  const data = await request('/api/admin/gemini', json({api_key:fields.get('api_key')}, {'X-Admin-Name':fields.get('admin_name').trim(), 'X-Admin-Token':fields.get('admin_token')}));
+  const data = await request('/api/admin/gemini', json({api_key:key}, {'X-Admin-Name':fields.get('admin_name').trim(), 'X-Admin-Token':fields.get('admin_token')}));
   return `Clé testée et enregistrée (${data.model}). Réponse Gemini : ${data.reply}`;
 });
