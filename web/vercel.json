@@ -19,6 +19,18 @@
     {
       "source": "/api/admin/gemini",
       "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-gemini/admin"
+    },
+    {
+      "source": "/api/scans",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/scans"
+    },
+    {
+      "source": "/api/alerts",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/alerts"
+    },
+    {
+      "source": "/api/ai/generate",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/ai/generate"
     }
   ],
   "headers": [

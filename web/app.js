@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let token, registering = false, photo, previewUrl;
+let token, accountId, registering = false, photo, previewUrl;
 
 async function request(path, options = {}) {
   let res;
@@ -56,6 +56,10 @@ submit('auth', async fields => {
   const login = await request('/auth/login', json(payload));
   if (!login.access_token) throw Error('Le serveur n’a pas fourni de session.');
   token = login.access_token;
+  accountId = payload.phone_number;
+  $("chat-log").replaceChildren();
+  conversation = [];
+  showScreen("home");
   $('auth').reset();
   $('account').hidden = true;
   $('workspace').hidden = false;
@@ -82,7 +86,7 @@ function clearPhoto() {
   $('preview').hidden = true;
 }
 function logout() {
-  token = undefined;
+  token = accountId = undefined;
   $('workspace').hidden = true;
   $('account').hidden = false;
   $('scan').reset();
@@ -135,6 +139,7 @@ submit('scan', async fields => {
   result.dataset.level = (level || '').toLowerCase();
   result.textContent = [data.disease_name, `Niveau : ${level || 'non renseigné'}`, `Confiance : ${data.confidence} %`, data.symptoms, data.treatment_local && `Conseil local : ${data.treatment_local}`, data.treatment_chemical && `Conseil chimique : ${data.treatment_chemical}`].filter(Boolean).join('\n\n');
   result.hidden = false;
+  writeLocal("history", [{...data, timestamp: Date.now()}, ...readLocal("history", [])].slice(0, 40));
 });
 submit('admin', async fields => {
   const key = fields.get('api_key').trim();
@@ -143,4 +148,83 @@ submit('admin', async fields => {
   $('admin').reset();
   const data = await request('/api/admin/gemini', json({api_key:key}, {'X-Admin-Name':fields.get('admin_name').trim(), 'X-Admin-Token':fields.get('admin_token')}));
   return `Clé testée et enregistrée (${data.model}). Réponse Gemini : ${data.reply}`;
+});
+
+function readLocal(kind, fallback) {
+  try { return JSON.parse(localStorage.getItem(`mboa:${accountId}:${kind}`)) ?? fallback; }
+  catch { return fallback; }
+}
+function writeLocal(kind, value) {
+  try { localStorage.setItem(`mboa:${accountId}:${kind}`, JSON.stringify(value)); return true; }
+  catch { return false; }
+}
+function showScreen(id) {
+  for (const screen of document.querySelectorAll('.screen')) screen.hidden = screen.id !== id;
+  for (const button of document.querySelectorAll('nav [data-screen]')) {
+    if (button.dataset.screen === id) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (id === 'history') loadHistory();
+  if (id === 'alerts') loadAlerts();
+  if (id === 'settings') {
+    const form = $('profile');
+    form.reset();
+    $('profile-status').textContent = '';
+    const profile = readLocal('profile', {});
+    for (const [name,value] of Object.entries(profile)) {
+      if (name === 'consentement_alertes') form.elements[name].checked = value;
+      else if (form.elements[name]) form.elements[name].value = value;
+    }
+  }
+}
+for (const button of document.querySelectorAll('[data-screen]')) button.onclick = () => showScreen(button.dataset.screen);
+function entry(title, text, target) {
+  const card = document.createElement('details');
+  const summary = document.createElement('summary');
+  const body = document.createElement('p');
+  summary.textContent = title;
+  body.textContent = text;
+  card.append(summary,body);
+  target.append(card);
+}
+async function loadHistory() {
+  const target = $('history-list'), session = token;
+  target.textContent = 'Chargement…';
+  const local = readLocal('history', []);
+  let remote = [], notice = '';
+  try { remote = await request('/api/scans?limit=50'); }
+  catch (error) { notice = `Historique serveur indisponible : ${error.message}`; }
+  if (token !== session) return;
+  target.textContent = notice;
+  const items = [...remote, ...local.filter(item => !item.id || !remote.some(scan => scan.id === item.id && scan.disease_name === item.disease_name))].sort((a,b) => b.timestamp - a.timestamp);
+  if (!items.length && !notice) target.textContent = 'Pas encore de diagnostic.';
+  for (const item of items) entry(`${item.disease_name} · ${new Date(item.timestamp).toLocaleDateString('fr')}`, [item.plant_name, item.symptoms, item.treatment_local, item.confidence != null && `Confiance : ${item.confidence} %`].filter(Boolean).join(' · '), target);
+}
+async function loadAlerts(crop = '') {
+  const target = $('alerts-list'), session = token;
+  target.textContent = 'Chargement…';
+  try {
+    const alerts = await request(`/api/alerts${crop ? `?crop_name=${encodeURIComponent(crop)}` : ''}`);
+    if (session !== token) return;
+    target.textContent = alerts.length ? '' : 'Aucune alerte pour ce filtre.';
+    for (const alert of alerts) entry(`${alert.alert_level} · ${new Date(alert.created_at).toLocaleDateString('fr')}`, `Commune n°${alert.commune_id} · ${alert.scan_count} scan(s) signalé(s)`, target);
+  } catch (error) { if (session === token) target.textContent = error.message; }
+}
+$('alert-filter').onsubmit = event => { event.preventDefault(); loadAlerts(event.currentTarget.elements.crop.value.trim()); };
+let conversation = [];
+submit('chat', async fields => {
+  const question = fields.get('question').trim(), session = token;
+  if (!question) return 'Écrivez une question.';
+  const user = {role:'user',parts:[{text:question}]};
+  const answer = await request('/api/ai/generate', json({contents:[...conversation.slice(-8), user],systemInstruction:{parts:[{text:'Assistant de conseil agricole général. Réponds en français et signale les limites de tes recommandations.'}]}}));
+  if (session !== token) return;
+  const text = answer.candidates?.[0]?.content?.parts?.map(part => part.text).filter(Boolean).join('\n');
+  if (!text) throw Error('Aucune réponse de l’assistant.');
+  conversation.push(user, {role:'model',parts:[{text}]});
+  $('chat').reset();
+  for (const message of [question,text]) { const card = document.createElement('article'); card.textContent = message; $('chat-log').append(card); }
+});
+submit('profile', async fields => {
+  const profile = {...Object.fromEntries(fields),consentement_alertes:fields.has('consentement_alertes')};
+  return writeLocal('profile',profile) ? 'Préférences enregistrées sur cet appareil.' : 'Stockage du navigateur indisponible.';
 });

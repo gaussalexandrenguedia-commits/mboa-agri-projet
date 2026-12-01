@@ -1,7 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers.gemini_admin import router as gemini_admin_router
 
 from app.routers.auth import router as auth_router
 from app.routers.scan import router as scan_router
@@ -28,7 +27,6 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
-app.include_router(gemini_admin_router)
 app.include_router(scan_router)
 app.include_router(diagnostic_router)
 app.include_router(alert_router)
