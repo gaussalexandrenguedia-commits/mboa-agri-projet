@@ -175,6 +175,7 @@ function writeLocal(kind, value) {
   catch { return false; }
 }
 function showScreen(id) {
+  $('menu-toggle').setAttribute('aria-expanded', 'false');
   for (const screen of document.querySelectorAll('.screen')) screen.hidden = screen.id !== id;
   for (const button of document.querySelectorAll('nav [data-screen]')) {
     if (button.dataset.screen === id) button.setAttribute('aria-current', 'page');
@@ -193,7 +194,23 @@ function showScreen(id) {
     }
   }
 }
-for (const button of document.querySelectorAll('[data-screen]')) button.onclick = () => showScreen(button.dataset.screen);
+$('menu-toggle').onclick = () => {
+  const menu = $('menu-toggle');
+  menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
+};
+$('workspace').addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('menu-toggle').getAttribute('aria-expanded') === 'true') {
+    $('menu-toggle').setAttribute('aria-expanded', 'false');
+    $('menu-toggle').focus();
+  }
+});
+for (const button of document.querySelectorAll('[data-screen]')) button.onclick = () => {
+  const id = button.dataset.screen;
+  showScreen(id);
+  const heading = $(id).querySelector('h2');
+  heading.tabIndex = -1;
+  heading.focus();
+};
 function entry(title, text, target) {
   const card = document.createElement('details');
   const summary = document.createElement('summary');
