@@ -29,7 +29,7 @@ function submit(id, task) {
     status.textContent = 'En cours…';
     try { status.textContent = await task(new FormData(form)) || ''; }
     catch (error) { status.textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { button.disabled = id === 'scan' && !photo; }
   });
 }
 function authMode(value) {
@@ -84,6 +84,9 @@ function clearPhoto() {
   photo = previewUrl = undefined;
   $('preview').removeAttribute('src');
   $('preview').hidden = true;
+  $('remove-photo').hidden = true;
+  $('analyze').disabled = true;
+  scanStep(0);
 }
 function logout() {
   token = accountId = undefined;
@@ -94,7 +97,7 @@ function logout() {
   $('publish-alert-status').textContent = '';
   $('alert-filter').reset();
   $('result').hidden = true;
-  $('alert-from-scan').hidden = true;
+  $('result-actions').hidden = true;
   $('scan-status').textContent = '';
   clearPhoto();
 }
@@ -105,12 +108,15 @@ for (const id of ['camera', 'gallery']) $(id).onchange = () => {
   clearPhoto();
   $(id === 'camera' ? 'gallery' : 'camera').value = '';
   $('result').hidden = true;
-  $('alert-from-scan').hidden = true;
+  $('result-actions').hidden = true;
   $('scan-status').textContent = '';
   photo = file;
   previewUrl = URL.createObjectURL(file);
   $('preview').src = previewUrl;
   $('preview').hidden = false;
+  $('remove-photo').hidden = false;
+  $('analyze').disabled = false;
+  scanStep(1);
 };
 async function jpeg(file) {
   const url = URL.createObjectURL(file);
@@ -132,30 +138,38 @@ async function jpeg(file) {
 submit('scan', async fields => {
   const result = $('result'), session = token;
   result.hidden = true;
-  $("alert-from-scan").hidden = true;
+  $("result-actions").hidden = true;
   if (!photo) throw Error('Prenez ou choisissez une photo.');
-  if (!fields.get('plant_name').trim()) throw Error('Indiquez la culture.');
   if (!fields.get('commune_code')) fields.delete('commune_code');
+  scanStep(2);
   fields.set('image', await jpeg(photo), 'scan.jpg');
   if (session !== token) return;
-  const data = await request('/api/scans/diagnose', { method:'POST', body:fields });
+  const data = await request('/api/scans/diagnose', { method:'POST', headers:{'X-Mboa-Auto-Crop':'1'}, body:fields });
   if (session !== token) return;
   if (!data.disease_name) throw Error('Aucun diagnostic reçu.');
+  const plant = data.plant_name || "Culture indéterminée";
   const level = data.severity_detected || data.severity_default;
   result.dataset.level = (level || '').toLowerCase();
-  result.textContent = [data.disease_name, `Niveau : ${level || 'non renseigné'}`, `Confiance : ${data.confidence} %`, data.symptoms, data.treatment_local && `Conseil local : ${data.treatment_local}`, data.treatment_chemical && `Conseil chimique : ${data.treatment_chemical}`].filter(Boolean).join('\n\n');
+  result.textContent = [plant, data.disease_name, `Niveau : ${level || 'non renseigné'}`, `Confiance : ${data.confidence} %`, data.symptoms, data.treatment_local && `Conseil local : ${data.treatment_local}`, data.treatment_chemical && `Conseil chimique : ${data.treatment_chemical}`].filter(Boolean).join('\n\n');
   result.hidden = false;
-  $('alert-from-scan').hidden = false;
+  $('result-actions').hidden = false;
   $('alert-from-scan').onclick = () => {
     showScreen('alerts');
     const form = $('publish-alert');
-    form.elements.crop.value = fields.get('plant_name').slice(0,80);
+    form.elements.crop.value = plant.slice(0,80);
     const commune = $('scan').elements.commune_code;
     form.elements.commune.value = commune.value ? commune.selectedOptions[0].text : '';
     form.elements.message.value = `Diagnostic indicatif : ${data.disease_name}`.slice(0,400);
     form.elements.message.focus();
   };
-  writeLocal("history", [{...data, timestamp: Date.now()}, ...readLocal("history", [])].slice(0, 40));
+  $('ask-from-scan').onclick = () => {
+    showScreen('assistant');
+    const field = $('chat').elements.question;
+    field.value = `Le scan indique « ${data.disease_name} » pour ${plant}. Comment vérifier cette observation et quelles précautions prendre ?`.slice(0,700);
+    field.focus();
+  };
+  scanStep(3);
+  writeLocal("history", [{...data, plant_name:plant, timestamp: Date.now()}, ...readLocal("history", [])].slice(0, 40));
 });
 submit('admin', async fields => {
   const key = fields.get('api_key').trim();
@@ -182,7 +196,7 @@ function showScreen(id) {
     else button.removeAttribute('aria-current');
   }
   if (id === 'history') loadHistory();
-  if (id === 'alerts') loadAlerts();
+  if (id === 'alerts' || id === 'home') loadAlerts();
   if (id === 'settings') {
     const form = $('profile');
     form.reset();
@@ -233,13 +247,23 @@ async function loadHistory() {
   if (!items.length && !notice) target.textContent = 'Pas encore de diagnostic.';
   for (const item of items) entry(`${item.disease_name} · ${new Date(item.timestamp).toLocaleDateString('fr')}`, [item.plant_name, item.symptoms, item.treatment_local, item.confidence != null && `Confiance : ${item.confidence} %`].filter(Boolean).join(' · '), target);
 }
-async function loadAlerts(crop = '') {
+async function loadAlerts(crop = $('alert-filter').elements.crop.value.trim(), commune = $('alert-filter').elements.commune.value.trim()) {
   const target = $('alerts-list'), session = token;
   target.textContent = 'Chargement…';
   try {
     const alerts = await request('/api/web-alerts');
     if (session !== token) return;
-    const filtered = alerts.filter(alert => !crop || alert.crop.toLowerCase().includes(crop.toLowerCase()));
+    const latest = alerts[0]?.id ?? 0;
+    if (!$('alerts').hidden && latest) writeLocal('seen-alert', latest);
+    const unread = alerts.filter(alert => alert.id > readLocal('seen-alert', 0)).length;
+    $('alert-badge').hidden = unread === 0;
+    $('alert-badge').textContent = unread;
+    const summary = $('home-summary');
+    summary.replaceChildren();
+    const last = readLocal('history', [])[0];
+    if (last) entry('Dernier diagnostic sur cet appareil', `${last.plant_name || 'Culture indéterminée'} · ${last.disease_name}`,summary);
+    for (const alert of alerts.slice(0,2)) entry(`Alerte récente · ${alert.crop}`, `${alert.commune} · ${alert.message}`,summary);
+    const filtered = alerts.filter(alert => alert.crop.toLowerCase().includes(crop.toLowerCase()) && alert.commune.toLowerCase().includes(commune.toLowerCase()));
     target.textContent = filtered.length ? '' : 'Aucun signalement pour ce filtre.';
     for (const alert of filtered) entry(`${alert.crop} · ${alert.commune} · ${new Date(alert.created_at).toLocaleString('fr')}`, alert.message, target);
   } catch (error) { if (session === token) target.textContent = error.message; }
@@ -273,5 +297,25 @@ submit('publish-alert', async fields => {
   return 'Alerte publiée pour tous les utilisateurs web.';
 });
 setInterval(() => {
-  if (token && !$('alerts').hidden && !document.hidden) loadAlerts($('alert-filter').elements.crop.value.trim());
+  if (token && !document.hidden) loadAlerts();
 }, 30000);
+
+function scanStep(index) {
+  [...$('scan-steps').children].forEach((step,i) => {
+    if (i === index) step.setAttribute('aria-current','step');
+    else step.removeAttribute('aria-current');
+    step.classList.toggle('done',i < index);
+  });
+}
+function resetScan() {
+  clearPhoto();
+  $('camera').value = $('gallery').value = '';
+  $('result').hidden = $('result-actions').hidden = true;
+  $('scan-status').textContent = '';
+  $('camera').focus();
+}
+$('remove-photo').onclick = resetScan;
+$('new-scan').onclick = resetScan;
+$('photo-help').onchange = event => {
+  $('photo-tip').textContent = ({blur:'Stabilisez le téléphone et touchez la feuille à l’écran pour faire la mise au point.',dark:'Placez la plante près d’une lumière naturelle, sans contre-jour.',far:'Approchez jusqu’à voir les nervures et les taches, sans zoom numérique.'})[event.target.value] || '';
+};
