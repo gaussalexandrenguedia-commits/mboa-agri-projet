@@ -90,7 +90,11 @@ function logout() {
   $('workspace').hidden = true;
   $('account').hidden = false;
   $('scan').reset();
+  $('publish-alert').reset();
+  $('publish-alert-status').textContent = '';
+  $('alert-filter').reset();
   $('result').hidden = true;
+  $('alert-from-scan').hidden = true;
   $('scan-status').textContent = '';
   clearPhoto();
 }
@@ -101,6 +105,7 @@ for (const id of ['camera', 'gallery']) $(id).onchange = () => {
   clearPhoto();
   $(id === 'camera' ? 'gallery' : 'camera').value = '';
   $('result').hidden = true;
+  $('alert-from-scan').hidden = true;
   $('scan-status').textContent = '';
   photo = file;
   previewUrl = URL.createObjectURL(file);
@@ -127,6 +132,7 @@ async function jpeg(file) {
 submit('scan', async fields => {
   const result = $('result'), session = token;
   result.hidden = true;
+  $("alert-from-scan").hidden = true;
   if (!photo) throw Error('Prenez ou choisissez une photo.');
   if (!fields.get('plant_name').trim()) throw Error('Indiquez la culture.');
   if (!fields.get('commune_code')) fields.delete('commune_code');
@@ -139,6 +145,16 @@ submit('scan', async fields => {
   result.dataset.level = (level || '').toLowerCase();
   result.textContent = [data.disease_name, `Niveau : ${level || 'non renseigné'}`, `Confiance : ${data.confidence} %`, data.symptoms, data.treatment_local && `Conseil local : ${data.treatment_local}`, data.treatment_chemical && `Conseil chimique : ${data.treatment_chemical}`].filter(Boolean).join('\n\n');
   result.hidden = false;
+  $('alert-from-scan').hidden = false;
+  $('alert-from-scan').onclick = () => {
+    showScreen('alerts');
+    const form = $('publish-alert');
+    form.elements.crop.value = fields.get('plant_name').slice(0,80);
+    const commune = $('scan').elements.commune_code;
+    form.elements.commune.value = commune.value ? commune.selectedOptions[0].text : '';
+    form.elements.message.value = `Diagnostic indicatif : ${data.disease_name}`.slice(0,400);
+    form.elements.message.focus();
+  };
   writeLocal("history", [{...data, timestamp: Date.now()}, ...readLocal("history", [])].slice(0, 40));
 });
 submit('admin', async fields => {
@@ -204,10 +220,11 @@ async function loadAlerts(crop = '') {
   const target = $('alerts-list'), session = token;
   target.textContent = 'Chargement…';
   try {
-    const alerts = await request(`/api/alerts${crop ? `?crop_name=${encodeURIComponent(crop)}` : ''}`);
+    const alerts = await request('/api/web-alerts');
     if (session !== token) return;
-    target.textContent = alerts.length ? '' : 'Aucune alerte pour ce filtre.';
-    for (const alert of alerts) entry(`${alert.alert_level} · ${new Date(alert.created_at).toLocaleDateString('fr')}`, `Commune n°${alert.commune_id} · ${alert.scan_count} scan(s) signalé(s)`, target);
+    const filtered = alerts.filter(alert => !crop || alert.crop.toLowerCase().includes(crop.toLowerCase()));
+    target.textContent = filtered.length ? '' : 'Aucun signalement pour ce filtre.';
+    for (const alert of filtered) entry(`${alert.crop} · ${alert.commune} · ${new Date(alert.created_at).toLocaleString('fr')}`, alert.message, target);
   } catch (error) { if (session === token) target.textContent = error.message; }
 }
 $('alert-filter').onsubmit = event => { event.preventDefault(); loadAlerts(event.currentTarget.elements.crop.value.trim()); };
@@ -228,3 +245,16 @@ submit('profile', async fields => {
   const profile = {...Object.fromEntries(fields),consentement_alertes:fields.has('consentement_alertes')};
   return writeLocal('profile',profile) ? 'Préférences enregistrées sur cet appareil.' : 'Stockage du navigateur indisponible.';
 });
+
+submit('publish-alert', async fields => {
+  const session = token;
+  await request('/api/web-alerts', json(Object.fromEntries(fields)));
+  if (token !== session) return;
+  $('publish-alert').reset();
+  $('alert-filter').reset();
+  await loadAlerts();
+  return 'Alerte publiée pour tous les utilisateurs web.';
+});
+setInterval(() => {
+  if (token && !$('alerts').hidden && !document.hidden) loadAlerts($('alert-filter').elements.crop.value.trim());
+}, 30000);
