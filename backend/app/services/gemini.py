@@ -4,9 +4,12 @@ import re
 from typing import Any
 
 import httpx
+from google import genai
+from google.genai import errors
+
+from app.services.gemini_settings import active_config
 from pydantic import BaseModel, Field
 
-from app.config import settings
 
 
 class GeminiPrediction(BaseModel):
@@ -38,13 +41,14 @@ class GeminiServiceError(Exception):
 
 class GeminiService:
     def __init__(self) -> None:
-        if not settings.gemini_api_key:
+        self.api_key, self.model = active_config()
+        if not self.api_key:
             raise GeminiServiceError(
                 "GEMINI_API_KEY n'est pas configurée."
             )
 
-        self.api_key = settings.gemini_api_key
-        self.model = settings.gemini_model
+        if not self.model:
+            raise GeminiServiceError("Aucun modèle Gemini actif. Configurez Gemini depuis la page admin.")
 
         self.endpoint = (
             "https://generativelanguage.googleapis.com/v1beta/"
@@ -113,46 +117,19 @@ Règles obligatoires :
 7. N'ajoute aucun texte avant ou après le JSON.
 """
 
-        request_body = {
-            "contents": [
-                {
-                    "parts": [
-                        {
-                            "text": prompt,
-                        },
-                        {
-                            "inline_data": {
-                                "mime_type": mime_type,
-                                "data": base64.b64encode(
-                                    image_bytes
-                                ).decode("ascii"),
-                            },
-                        },
-                    ],
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 2048,
-                "responseMimeType": "application/json",
-            },
-
-        }
-
         try:
-            with httpx.Client(timeout=90.0) as client:
-                response = client.post(
-                    self.endpoint,
-                    params={
-                        "key": self.api_key,
-                    },
-                    json=request_body,
+            with genai.Client(api_key=self.api_key) as client:
+                interaction = client.interactions.create(
+                    model=self.model,
+                    input=[
+                        {"type": "text", "text": prompt},
+                        {"type": "image", "mime_type": mime_type,
+                         "data": base64.b64encode(image_bytes).decode("ascii")},
+                    ],
+                    store=False,
+                    timeout=90,
                 )
-
-                response.raise_for_status()
-
-            response_data = response.json()
-            raw_text = self._extract_text(response_data)
+            raw_text = interaction.output_text or ""
             json_text = self._clean_json(raw_text)
 
             return GeminiPrediction.model_validate(
@@ -161,6 +138,7 @@ Règles obligatoires :
 
         except (
             httpx.HTTPError,
+            errors.APIError,
             ValueError,
             KeyError,
             TypeError,

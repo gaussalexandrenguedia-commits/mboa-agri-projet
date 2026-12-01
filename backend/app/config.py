@@ -14,7 +14,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
 
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_admin_name: str = "GAUSS"
+    gemini_admin_token: str | None = None
+    gemini_key_file: str | None = None
+    gemini_model: str = "gemini-4-hydrogen"
 
     supabase_url: str | None = None
     supabase_service_role_key: str | None = None

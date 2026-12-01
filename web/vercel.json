@@ -1,0 +1,47 @@
+{
+  "rewrites": [
+    {
+      "source": "/auth/login",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/auth/login"
+    },
+    {
+      "source": "/auth/register",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/auth/register"
+    },
+    {
+      "source": "/api/communes",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/communes"
+    },
+    {
+      "source": "/api/scans/diagnose",
+      "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-gemini/diagnose"
+    },
+    {
+      "source": "/api/admin/gemini",
+      "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-gemini/admin"
+    },
+    {
+      "source": "/api/scans",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/scans"
+    },
+    {
+      "source": "/api/web-alerts",
+      "destination": "https://dkbaugvevfjcmhpqmosk.supabase.co/functions/v1/web-alerts"
+    },
+    {
+      "source": "/api/ai/generate",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/ai/generate"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ]
+}
