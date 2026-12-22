@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_admin_user
 from app.database import get_db
 from app.models.commune import Commune
 from app.models.user import User
@@ -36,9 +36,8 @@ def read_communes(
     page_size: int = Query(default=20, ge=1, le=100),
     is_active: bool | None = Query(default=True),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
 ) -> CommunePageResponse:
-    """Liste paginée des communes (source des `commune_code` côté mobile)."""
+    """Liste publique des communes, nécessaire dès l'inscription mobile."""
     filters = []
     if is_active is not None and hasattr(Commune, "is_active"):
         filters.append(Commune.is_active.is_(is_active))
@@ -72,7 +71,7 @@ def read_communes(
 def create_new_commune(
     payload: CommuneCreateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(get_admin_user),
 ) -> CommuneResponse:
     existing = db.scalar(
         select(Commune).where(
@@ -103,7 +102,7 @@ def update_existing_commune(
     commune_id: int,
     payload: CommuneUpdateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(get_admin_user),
 ) -> CommuneResponse:
     commune = _get_or_404(db, commune_id)
 
@@ -125,7 +124,7 @@ def update_existing_commune(
 def deactivate_commune(
     commune_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(get_admin_user),
 ) -> CommuneResponse:
     commune = _get_or_404(db, commune_id)
 
@@ -147,7 +146,7 @@ def deactivate_commune(
 def activate_commune(
     commune_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(get_admin_user),
 ) -> CommuneResponse:
     commune = _get_or_404(db, commune_id)
 

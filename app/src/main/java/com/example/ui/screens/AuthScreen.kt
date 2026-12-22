@@ -64,7 +64,7 @@ fun AuthScreen(
 
     val coroutineScope = rememberCoroutineScope()
 
-    // Liste officielle des communes (nécessite un JWT : chargée après connexion)
+    // Liste publique officielle des communes, disponible dès l'inscription.
     val officialCommunes by viewModel.officialCommunes.collectAsState()
     val isLoadingCommunes by viewModel.isLoadingCommunes.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadOfficialCommunes() }

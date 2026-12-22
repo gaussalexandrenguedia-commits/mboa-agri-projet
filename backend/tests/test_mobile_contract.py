@@ -15,7 +15,10 @@ class MobileContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         from app.main import app
+        from app.routers.commune import router as commune_router
 
+        cls.app = app
+        cls.commune_router = commune_router
         cls.spec = app.openapi()
         cls.paths = cls.spec["paths"]
 
@@ -27,6 +30,18 @@ class MobileContractTest(unittest.TestCase):
             f"Méthode {method} absente sur {path}",
         )
         return self.paths[path][method.lower()]
+
+    def assert_admin_dependency(self, path: str, method: str) -> None:
+        from app.core.dependencies import get_admin_user
+
+        route = next(
+            route
+            for route in self.commune_router.routes
+            if getattr(route, "path", None) == path
+            and method.upper() in getattr(route, "methods", set())
+        )
+        dependencies = {dependency.call for dependency in route.dependant.dependencies}
+        self.assertIn(get_admin_user, dependencies, f"{method} {path} doit être admin-only")
 
     def test_authentication_routes(self) -> None:
         self.assert_route("/auth/register", "POST")
@@ -40,9 +55,22 @@ class MobileContractTest(unittest.TestCase):
 
     def test_commune_routes(self) -> None:
         listing = self.assert_route("/api/communes", "GET")
-        self.assert_route("/api/communes", "POST")
-        self.assert_route("/api/communes/{commune_id}", "PUT")
-        self.assert_route("/api/communes/{commune_id}/deactivate", "PATCH")
+        create = self.assert_route("/api/communes", "POST")
+        update = self.assert_route("/api/communes/{commune_id}", "PUT")
+        deactivate = self.assert_route("/api/communes/{commune_id}/deactivate", "PATCH")
+        activate = self.assert_route("/api/communes/{commune_id}/activate", "PATCH")
+
+        # The reference directory is public so it can be loaded during registration.
+        self.assertNotIn("security", listing)
+        # Mutations of the official directory are administrator-only.
+        self.assertIn("security", create)
+        self.assertIn("security", update)
+        self.assertIn("security", deactivate)
+        self.assertIn("security", activate)
+        self.assert_admin_dependency("/api/communes", "POST")
+        self.assert_admin_dependency("/api/communes/{commune_id}", "PUT")
+        self.assert_admin_dependency("/api/communes/{commune_id}/deactivate", "PATCH")
+        self.assert_admin_dependency("/api/communes/{commune_id}/activate", "PATCH")
 
         params = {p["name"] for p in listing.get("parameters", [])}
         self.assertTrue({"page", "page_size", "is_active"} <= params)

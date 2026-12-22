@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ui.MainViewModel
 import com.example.ui.screens.*
 import com.example.sync.enqueuePeriodicScanSync
+import com.example.ui.theme.AppearancePreferences
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,6 +24,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Restaurer le thème choisi avant le premier affichage.
+        AppearancePreferences.load(this)
         // Initialiser ApiClient avec le contexte applicatif (TokenManager + BackendConfig)
         com.example.api.ApiClient.init(this)
         com.example.api.ApiClient.rebuild()

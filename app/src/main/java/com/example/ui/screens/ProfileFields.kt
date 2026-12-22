@@ -96,8 +96,7 @@ fun ConsentAlertsRow(
  *
  * La liste officielle est la seule source fiable des `commune_code` envoyés au backend :
  * un code inventé provoque un 422 « Code commune inconnu » sur POST /api/scans.
- * Si la liste n'est pas disponible (hors ligne, ou avant authentification car la route
- * exige un JWT), la saisie manuelle du code reste possible.
+ * Si la liste n'est pas disponible hors ligne, la saisie manuelle du code reste possible.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -182,9 +181,9 @@ fun CommunePickerField(
     if (communes.isEmpty()) {
         Text(
             text = if (isEnglish) {
-                "Official list unavailable (offline or not signed in): /api/communes requires a JWT."
+                "Official list unavailable (offline or the backend cannot be reached)."
             } else {
-                "Liste officielle indisponible (hors ligne ou non connecté) : /api/communes exige un JWT."
+                "Liste officielle indisponible (hors ligne ou backend inaccessible)."
             },
             fontSize = 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
