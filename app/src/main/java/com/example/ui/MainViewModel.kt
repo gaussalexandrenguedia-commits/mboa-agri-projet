@@ -258,18 +258,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isLoadingCommunes = MutableStateFlow(false)
 
     /**
-     * Charge la liste officielle des communes actives depuis le backend.
-     * Nécessite un JWT (la route /api/communes est protégée). En cas d'absence de token
-     * ou de réseau, on garde le cache local et l'interface propose la saisie manuelle.
+     * Charge la liste publique officielle des communes actives depuis le backend.
+     * En cas de réseau indisponible, on garde le cache local et l'interface propose
+     * la saisie manuelle.
      */
     fun loadOfficialCommunes(force: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             isLoadingCommunes.value = true
             try {
                 _officialCommunes.value = CommuneDirectory.cached(appContext)
-                if (tokenManager.hasToken()) {
-                    _officialCommunes.value = CommuneDirectory.refresh(appContext, force)
-                }
+                _officialCommunes.value = CommuneDirectory.refresh(appContext, force)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Échec du chargement des communes: ${e.message}", e)
             } finally {
@@ -334,7 +332,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 currentUser.value = savedUsername
                 loadCurrentUserProfile()
             }
-            // Liste officielle des communes (cache local + rafraîchissement si JWT)
+            // Liste publique officielle des communes (cache local + rafraîchissement)
             loadOfficialCommunes()
         }
         viewModelScope.launch {
@@ -840,7 +838,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     backendOk = true
                     Log.i("MainViewModel", "Backend login OK, token saved")
-                    // La liste des communes exige un JWT : on la récupère juste après le login
+                    // Rafraîchir le cache des communes après connexion.
                     loadOfficialCommunes(force = true)
                 }
             } catch (e: Exception) {

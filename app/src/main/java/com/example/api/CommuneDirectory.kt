@@ -62,17 +62,28 @@ object CommuneDirectory {
     }
 
     /**
-     * Télécharge la liste officielle si nécessaire (ou si [force]).
+     * Télécharge toutes les pages de la liste publique si nécessaire (ou si [force]).
      * Ne lève jamais d'exception : en cas d'échec réseau on conserve le cache.
      */
     suspend fun refresh(context: Context, force: Boolean = false): List<CommuneResponse> {
         if (!force && !needsRefresh(context)) return cached(context)
         return try {
             ApiClient.init(context)
-            val page = ApiClient.service.getCommunes(page = 1, pageSize = 100, isActive = true)
-            save(context, page.items)
-            Log.i("CommuneDirectory", "Liste officielle rechargée : ${page.items.size}/${page.total}")
-            page.items
+            val firstPage = ApiClient.service.getCommunes(page = 1, pageSize = 100, isActive = true)
+            val communes = firstPage.items.toMutableList()
+            var pageNumber = 2
+            while (pageNumber <= firstPage.pages) {
+                val page = ApiClient.service.getCommunes(
+                    page = pageNumber,
+                    pageSize = 100,
+                    isActive = true
+                )
+                communes.addAll(page.items)
+                pageNumber++
+            }
+            save(context, communes)
+            Log.i("CommuneDirectory", "Liste officielle rechargée : ${communes.size}/${firstPage.total}")
+            communes
         } catch (e: Exception) {
             Log.w("CommuneDirectory", "Rechargement des communes impossible : ${e.message}")
             cached(context)

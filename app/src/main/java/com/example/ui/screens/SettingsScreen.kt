@@ -1,13 +1,16 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Agriculture
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -29,6 +32,9 @@ import com.example.api.TokenManager
 import com.example.config.BackendConfig
 import com.example.ui.MainViewModel
 import com.example.ui.Translations
+import com.example.ui.theme.AppearancePreferences
+import com.example.ui.theme.AppPalette
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.SeverityGreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,6 +123,94 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            SettingsSectionCard(
+                title = if (isEnglish) "Appearance & colors" else "Apparence et couleurs",
+                icon = Icons.Default.ColorLens
+            ) {
+                Text(
+                    text = if (isEnglish) {
+                        "Choose a color mood and light or dark display. Your choice is saved on this phone."
+                    } else {
+                        "Choisissez une ambiance de couleurs et un affichage clair ou sombre. Votre choix est conservé sur ce téléphone."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+
+                AppPalette.values().toList().chunked(2).forEach { paletteRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        paletteRow.forEach { palette ->
+                            val selected = AppearancePreferences.palette == palette
+                            Card(
+                                onClick = { AppearancePreferences.selectPalette(context, palette) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(62.dp)
+                                    .then(
+                                        if (selected) Modifier.border(
+                                            width = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) else Modifier
+                                    )
+                                    .testTag("palette_${palette.id}"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .background(palette.swatch, CircleShape)
+                                    )
+                                    Text(
+                                        text = if (isEnglish) palette.labelEn else palette.labelFr,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        if (paletteRow.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Text(
+                    text = if (isEnglish) "Display" else "Affichage",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppThemeMode.values().forEach { mode ->
+                        val label = when (mode) {
+                            AppThemeMode.SYSTEM -> if (isEnglish) "System" else "Système"
+                            AppThemeMode.LIGHT -> if (isEnglish) "Light" else "Clair"
+                            AppThemeMode.DARK -> if (isEnglish) "Dark" else "Sombre"
+                        }
+                        FilterChip(
+                            selected = AppearancePreferences.themeMode == mode,
+                            onClick = { AppearancePreferences.selectThemeMode(context, mode) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("theme_mode_${mode.id}")
+                        )
+                    }
+                }
+            }
+
             // Backend Production URL Configuration
             SettingsSectionCard(
                 title = if (isEnglish) "Backend Configuration (Production)" else "Configuration Backend (Production)",
