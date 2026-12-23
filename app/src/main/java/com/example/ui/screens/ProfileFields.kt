@@ -61,8 +61,16 @@ fun LanguagePickerRow(
     onSelect: (String) -> Unit
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SelectablePill(text = "Français", selected = selectedLangue == "fr") { onSelect("fr") }
-        SelectablePill(text = "English", selected = selectedLangue == "en") { onSelect("en") }
+        SelectablePill(
+            text = "Français",
+            selected = selectedLangue == "fr",
+            onClick = { onSelect("fr") }
+        )
+        SelectablePill(
+            text = "English",
+            selected = selectedLangue == "en",
+            onClick = { onSelect("en") }
+        )
     }
 }
 

@@ -34,6 +34,7 @@ import com.example.data.ScanResultEntity
 import com.example.data.diagnosticSeverity
 import com.example.ui.MainViewModel
 import com.example.ui.Translations
+import com.example.ui.theme.SeverityGreen
 import com.example.ui.theme.SeverityOrange
 import com.example.ui.theme.SeverityRed
 import com.example.ui.theme.severityColor

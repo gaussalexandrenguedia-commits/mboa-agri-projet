@@ -15,6 +15,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.*
+import retrofit2.http.Part as RetrofitPart
 import java.util.concurrent.TimeUnit
 
 // --- Payloads compatibles avec le backend FastAPI réel ---
@@ -235,13 +236,13 @@ interface BackendApiService {
     @Multipart
     @POST("api/scans/diagnose")
     suspend fun diagnoseScan(
-        @Part image: MultipartBody.Part,
-        @Part("plant_name") plantName: RequestBody,
-        @Part("symptoms") symptoms: RequestBody?,
-        @Part("local_id") localId: RequestBody?,
-        @Part("commune_code") communeCode: RequestBody?,
-        @Part("latitude") latitude: RequestBody?,
-        @Part("longitude") longitude: RequestBody?
+        @RetrofitPart image: MultipartBody.Part,
+        @RetrofitPart("plant_name") plantName: RequestBody,
+        @RetrofitPart("symptoms") symptoms: RequestBody?,
+        @RetrofitPart("local_id") localId: RequestBody?,
+        @RetrofitPart("commune_code") communeCode: RequestBody?,
+        @RetrofitPart("latitude") latitude: RequestBody?,
+        @RetrofitPart("longitude") longitude: RequestBody?
     ): DiagnosticResponse
 
     @GET("api/alerts")
