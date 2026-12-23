@@ -42,7 +42,6 @@ class ScanSyncWorker(
     override suspend fun doWork(): Result {
         val context = applicationContext
         ApiClient.init(context)
-        ApiClient.rebuild()
 
         val db = AppDatabase.getDatabase(context)
         val dao = db.scanResultDao()

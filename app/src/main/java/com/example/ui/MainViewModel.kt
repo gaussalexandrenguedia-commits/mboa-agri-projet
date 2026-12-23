@@ -81,7 +81,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         ApiClient.init(appContext)
-        ApiClient.rebuild()
     }
 
     private suspend fun saveScan(scan: ScanResultEntity): Long {
@@ -171,7 +170,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 ApiClient.init(appContext)
-                ApiClient.rebuild()
                 // Ne transmettre qu'un code officiel (liste GET /api/communes)
                 val profile = currentProfile.value
                 val code = CommuneDirectory.resolveCode(
@@ -500,7 +498,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!token.isNullOrBlank() && hasImage) {
                     try {
                         ApiClient.init(appContext)
-                        ApiClient.rebuild()
 
                         val plantNameBody = (if (cropName.isNotBlank()) cropName else "Plante inconnue")
                             .toRequestBody("text/plain".toMediaTypeOrNull())
@@ -773,7 +770,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 var token: String? = null
                 try {
                     ApiClient.init(appContext)
-                    ApiClient.rebuild()
                     val regReq = com.example.api.RegisterRequest(
                         username = username,
                         phoneNumber = if (phoneNumber.isNotBlank()) phoneNumber else "6${(10000000..99999999).random()}",
@@ -822,7 +818,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var token: String? = null
             try {
                 ApiClient.init(appContext)
-                ApiClient.rebuild()
                 val phone = phoneNumber.ifBlank { existing?.phoneNumber ?: tokenManager.getPhone() ?: "" }
                 if (phone.isNotBlank()) {
                     val loginReq = com.example.api.LoginRequest(
