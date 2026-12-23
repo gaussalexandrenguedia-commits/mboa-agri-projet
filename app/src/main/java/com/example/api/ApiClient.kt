@@ -278,10 +278,10 @@ interface BackendApiService {
 }
 
 object ApiClient {
-    private var appContext: Context? = null
-    private var retrofitInstance: Retrofit? = null
-    private var backendService: BackendApiService? = null
-    private var authService: AuthApiService? = null
+    @Volatile private var appContext: Context? = null
+    @Volatile private var retrofitInstance: Retrofit? = null
+    @Volatile private var backendService: BackendApiService? = null
+    @Volatile private var authService: AuthApiService? = null
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -336,31 +336,37 @@ object ApiClient {
             .build()
     }
 
+    /** Rebuild only when the configured backend URL changes (e.g. from Settings). */
+    @Synchronized
     fun rebuild() {
-        retrofitInstance = buildRetrofit()
-        backendService = retrofitInstance!!.create(BackendApiService::class.java)
-        authService = retrofitInstance!!.create(AuthApiService::class.java)
+        val retrofit = buildRetrofit()
+        retrofitInstance = retrofit
+        backendService = retrofit.create(BackendApiService::class.java)
+        authService = retrofit.create(AuthApiService::class.java)
     }
 
+    @Synchronized
     private fun getRetrofit(): Retrofit {
-        if (retrofitInstance == null) {
-            retrofitInstance = buildRetrofit()
+        return retrofitInstance ?: buildRetrofit().also { retrofitInstance = it }
+    }
+
+    val service: BackendApiService
+        get() = backendService ?: synchronized(this) {
+            backendService ?: getRetrofit()
+                .create(BackendApiService::class.java)
+                .also { backendService = it }
         }
-        return retrofitInstance!!
-    }
 
-    val service: BackendApiService by lazy {
-        backendService ?: getRetrofit().create(BackendApiService::class.java).also { backendService = it }
-    }
+    val authServiceInstance: AuthApiService
+        get() = authService ?: synchronized(this) {
+            authService ?: getRetrofit()
+                .create(AuthApiService::class.java)
+                .also { authService = it }
+        }
 
-    val authServiceInstance: AuthApiService by lazy {
-        authService ?: getRetrofit().create(AuthApiService::class.java).also { authService = it }
-    }
-
-    // Pour le diagnostic online avec image (multipart)
+    // Pour le diagnostic online avec image multipart, réutilise le client partagé.
     fun getServiceWithContext(context: Context): BackendApiService {
         init(context)
-        rebuild()
         return service
     }
 }

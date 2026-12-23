@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,12 +27,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Restaurer le thème choisi avant le premier affichage.
         AppearancePreferences.load(this)
-        // Initialiser ApiClient avec le contexte applicatif (TokenManager + BackendConfig)
-        com.example.api.ApiClient.init(this)
-        com.example.api.ApiClient.rebuild()
-        // Filet de sécurité : rejouer les scans PENDING/FAILED dès que le réseau
-        // revient, même si l'agriculteur n'a pas scanné depuis le dernier échec.
-        enqueuePeriodicScanSync(this)
+        // La synchronisation périodique est facultative : ne pas empêcher l'écran
+        // principal de s'ouvrir si WorkManager n'est temporairement pas initialisé.
+        try {
+            enqueuePeriodicScanSync(this)
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Impossible de programmer la synchronisation périodique", e)
+        }
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
