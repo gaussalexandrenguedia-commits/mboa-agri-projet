@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/health",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/health"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/auth/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://backend-fastapi-d97b775d.fastapicloud.dev/api/:path*"
+    }
+  ]
+}
