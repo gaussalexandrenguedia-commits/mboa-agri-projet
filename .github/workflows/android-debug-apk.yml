@@ -32,7 +32,22 @@ jobs:
       - name: Run unit tests and build debug APK
         env:
           BACKEND_BASE_URL: https://backend-fastapi-d97b775d.fastapicloud.dev/
-        run: ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon --console=plain clean testDebugUnitTest assembleDebug --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/gradle-build.log"
+          if [ "$result" -ne 0 ]; then
+            {
+              echo "## Android build failure details"
+              echo '```text'
+              tail -n 100 "$RUNNER_TEMP/gradle-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Android Gradle build failed::Review the step summary for the final 100 lines of the Gradle stack trace."
+          fi
+          exit "$result"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
