@@ -25,6 +25,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Diagnostic temporaire : enregistre tout crash non géré et l'affiche à la réouverture.
+        CrashReporter.install(this)
+        CrashReporter.showLastCrashIfAny(this)
         // Restaurer le thème choisi avant le premier affichage.
         AppearancePreferences.load(this)
         // La synchronisation périodique est facultative : ne pas empêcher l'écran
